@@ -1,7 +1,21 @@
 {
   "name": "n8n-nodes-parrotrank",
-  "version": "0.1.0",
+  "version": "0.2.0",
   "description": "n8n community node for ParrotRank SEO & AEO Intelligence (10 tools: SERP, AI citations, AEO audits, Watchdog & async job polling).",
+  "homepage": "https://parrotrank.com",
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/coduy96/n8n-nodes-parrotrank.git"
+  },
+  "keywords": [
+    "n8n-community-node-package",
+    "n8n",
+    "seo",
+    "aeo",
+    "serp",
+    "mcp",
+    "parrotrank"
+  ],
   "license": "MIT",
   "type": "module",
   "main": "./dist/index.js",
@@ -14,8 +28,7 @@
   },
   "files": [
     "dist",
-    "LICENSE",
-    "README.md"
+    "LICENSE"
   ],
   "n8n": {
     "n8nNodesApiVersion": 1,
@@ -36,26 +49,5 @@
   },
   "engines": {
     "node": ">=22.0.0"
-  },
-  "homepage": "https://parrotrank.com",
-  "repository": {
-    "type": "git",
-    "url": "git+https://github.com/coduy96/n8n-nodes-parrotrank.git"
-  },
-  "bugs": {
-    "url": "https://github.com/coduy96/n8n-nodes-parrotrank/issues"
-  },
-  "keywords": [
-    "n8n-community-node-package",
-    "n8n",
-    "parrotrank",
-    "seo",
-    "aeo",
-    "serp",
-    "ai-search"
-  ],
-  "devDependencies": {
-    "@types/node": "^22.13.10",
-    "typescript": "^5.8.2"
   }
 }
