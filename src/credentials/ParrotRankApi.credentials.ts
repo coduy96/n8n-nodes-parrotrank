@@ -13,7 +13,7 @@ export interface ParrotRankApiCredentials {
 export class ParrotRankApi implements ICredentialType {
   name = 'parrotRankApi';
   displayName = 'ParrotRank API';
-  documentationUrl = 'https://parrotrank.com/docs';
+  documentationUrl = 'https://github.com/coduy96/n8n-nodes-parrotrank#readme';
 
   properties: INodeProperties[] = [
     {

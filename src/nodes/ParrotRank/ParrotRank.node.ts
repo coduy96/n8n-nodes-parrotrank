@@ -336,13 +336,21 @@ async function callParrotRankEndpoint(
   const json = (await res.json().catch(() => ({}))) as IDataObject;
   if (!res.ok) {
     if (res.status === 402) {
-      const checkoutUrl =
-        typeof json.checkout_url === 'string'
-          ? json.checkout_url
+      const errorCode =
+        typeof json.code === 'string'
+          ? json.code
+          : typeof json.error === 'string'
+            ? json.error
+            : undefined;
+      const hasCheckoutUrl = typeof json.checkout_url === 'string' && json.checkout_url.length > 0;
+      if (errorCode === 'INSUFFICIENT_CREDITS' || hasCheckoutUrl) {
+        const checkoutUrl = hasCheckoutUrl
+          ? (json.checkout_url as string)
           : `${cleanBase}/dashboard?topup=true`;
-      throw new Error(
-        `ParrotRank insufficient credits (402). Top up at: ${checkoutUrl}`
-      );
+        throw new Error(
+          `ParrotRank insufficient credits (402). Top up at: ${checkoutUrl}`
+        );
+      }
     }
     const errMsg =
       typeof json.message === 'string'

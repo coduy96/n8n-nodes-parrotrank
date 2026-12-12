@@ -1,6 +1,6 @@
 {
   "name": "n8n-nodes-parrotrank",
-  "version": "0.2.1",
+  "version": "0.2.2",
   "description": "n8n community node for ParrotRank SEO & AEO Intelligence (10 tools: SERP, AI citations, AEO audits, Watchdog & async job polling).",
   "homepage": "https://parrotrank.com",
   "repository": {
@@ -17,14 +17,15 @@
     "parrotrank"
   ],
   "license": "MIT",
-  "type": "module",
   "main": "./dist/index.js",
   "types": "./dist/index.d.ts",
   "exports": {
     ".": {
       "types": "./dist/index.d.ts",
-      "import": "./dist/index.js"
-    }
+      "require": "./dist/index.js",
+      "default": "./dist/index.js"
+    },
+    "./dist/*": "./dist/*"
   },
   "files": [
     "dist",
@@ -43,11 +44,11 @@
     "n8n-workflow": "*"
   },
   "scripts": {
-    "build": "tsc -p tsconfig.json && node -e \"import('node:fs').then(fs=>{fs.mkdirSync('dist/nodes/ParrotRank',{recursive:true});fs.copyFileSync('src/nodes/ParrotRank/parrotrank.svg','dist/nodes/ParrotRank/parrotrank.svg');})\"",
+    "build": "tsc -p tsconfig.json && node -e \"const fs=require('node:fs');fs.mkdirSync('dist/nodes/ParrotRank',{recursive:true});fs.copyFileSync('src/nodes/ParrotRank/parrotrank.svg','dist/nodes/ParrotRank/parrotrank.svg');\"",
     "typecheck": "tsc -p tsconfig.json --noEmit",
     "lint": "eslint src"
   },
   "engines": {
-    "node": ">=22.0.0"
+    "node": ">=18.17.0"
   }
 }
