@@ -112,6 +112,10 @@ export interface IExecuteFunctions {
   getNode(): { name: string; type: string };
   helpers?: {
     httpRequest?: (options: IHttpRequestOptions) => Promise<unknown>;
+    httpRequestWithAuthentication?: (
+      credentialType: string,
+      options: IHttpRequestOptions
+    ) => Promise<unknown>;
     returnJsonArray?: (items: IDataObject[]) => INodeExecutionData[];
   };
 }

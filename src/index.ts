@@ -6,5 +6,9 @@ export {
 export {
   PARROTRANK_OPERATIONS,
   ParrotRank,
+  assertValidOperation,
+  clampPollConfig,
+  scrubSensitiveTokens,
+  validateParrotRankBaseUrl,
   type ParrotRankOperation,
 } from './nodes/ParrotRank/ParrotRank.node.js';

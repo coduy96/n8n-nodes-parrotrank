@@ -23,6 +23,82 @@ export const PARROTRANK_OPERATIONS = [
 
 export type ParrotRankOperation = (typeof PARROTRANK_OPERATIONS)[number];
 
+const ALLOWED_OPERATIONS: ReadonlySet<string> = new Set(PARROTRANK_OPERATIONS);
+const MIN_POLL_INTERVAL_MS = 500;
+const MAX_POLL_INTERVAL_MS = 60_000;
+const MIN_POLL_TIMEOUT_MS = 1_000;
+const MAX_POLL_TIMEOUT_MS = 300_000;
+
+export function assertValidOperation(rawOperation: string): ParrotRankOperation {
+  if (!ALLOWED_OPERATIONS.has(rawOperation)) {
+    throw new Error(`Unsupported ParrotRank operation: ${rawOperation}`);
+  }
+  return rawOperation as ParrotRankOperation;
+}
+
+export function validateParrotRankBaseUrl(rawBaseUrl: string): string {
+  const trimmed = String(rawBaseUrl ?? '').trim();
+  if (!trimmed) {
+    throw new Error('ParrotRank baseUrl credential is required.');
+  }
+
+  let parsed: URL;
+  try {
+    parsed = new URL(trimmed);
+  } catch {
+    throw new Error(`Invalid ParrotRank baseUrl: ${rawBaseUrl}`);
+  }
+
+  if (parsed.username || parsed.password) {
+    throw new Error('ParrotRank baseUrl must not include embedded credentials.');
+  }
+
+  if (parsed.search || parsed.hash) {
+    throw new Error('ParrotRank baseUrl must not contain query parameters or fragments.');
+  }
+
+  const host = parsed.hostname.trim().toLowerCase().replace(/^\[|\]$/g, '').replace(/\.+$/, '');
+  const isLoopback = host === '127.0.0.1' || host === 'localhost' || host === '::1';
+  const isHttps = parsed.protocol === 'https:';
+  const isLoopbackHttp = parsed.protocol === 'http:' && isLoopback;
+
+  if (!isHttps && !isLoopbackHttp) {
+    throw new Error(
+      `Refusing insecure ParrotRank baseUrl "${rawBaseUrl}". Only https:// (or loopback http://) is allowed.`
+    );
+  }
+
+  return parsed.toString().replace(/\/+$/, '');
+}
+
+export function scrubSensitiveTokens(message: string): string {
+  return message
+    .replace(/\bBearer\s+[A-Za-z0-9._~+/=-]+/gi, 'Bearer [REDACTED]')
+    .replace(/\bpr_(?:live|oat|ort)_[A-Za-z0-9_-]+\b/g, '[REDACTED_TOKEN]');
+}
+
+export function clampPollConfig(
+  rawIntervalMs: unknown,
+  rawTimeoutMs: unknown
+): { pollIntervalMs: number; pollTimeoutMs: number } {
+  const parsedInterval = Number(rawIntervalMs);
+  const pollIntervalMs = Math.max(
+    MIN_POLL_INTERVAL_MS,
+    Math.min(MAX_POLL_INTERVAL_MS, Number.isFinite(parsedInterval) ? parsedInterval : 3_000)
+  );
+
+  const parsedTimeout = Number(rawTimeoutMs);
+  const pollTimeoutMs = Math.max(
+    MIN_POLL_TIMEOUT_MS,
+    Math.min(
+      MAX_POLL_TIMEOUT_MS,
+      Number.isFinite(parsedTimeout) && parsedTimeout > 0 ? parsedTimeout : 120_000
+    )
+  );
+
+  return { pollIntervalMs, pollTimeoutMs };
+}
+
 function parseCsvList(raw: unknown): string[] {
   if (Array.isArray(raw)) {
     return raw.map((item) => String(item).trim()).filter((s) => s.length > 0);
@@ -201,28 +277,53 @@ async function callParrotRankEndpoint(
   body: IDataObject,
   maxCredits: number
 ): Promise<IDataObject> {
-  const cleanBase = baseUrl.replace(/\/+$/, '');
-  const endpoint = `${cleanBase}/api/v1/tools/${toolName}`;
-  const headers: Record<string, string> = {
-    Authorization: `Bearer ${apiKey}`,
+  const safeToolName = assertValidOperation(toolName);
+  const cleanBase = validateParrotRankBaseUrl(baseUrl);
+  const endpoint = `${cleanBase}/api/v1/tools/${safeToolName}`;
+  const baseHeaders: Record<string, string> = {
     'Content-Type': 'application/json',
     Accept: 'application/json',
     'Idempotency-Key': crypto.randomUUID(),
   };
   if (maxCredits > 0) {
-    headers['X-Max-Credits'] = String(maxCredits);
+    baseHeaders['X-Max-Credits'] = String(maxCredits);
   }
 
+  if (ctx.helpers?.httpRequestWithAuthentication) {
+    try {
+      const res = await ctx.helpers.httpRequestWithAuthentication('parrotRankApi', {
+        method: 'POST',
+        url: endpoint,
+        headers: baseHeaders,
+        body,
+        json: true,
+        timeout: 45_000,
+      });
+      return (res && typeof res === 'object' ? res : { result: res }) as IDataObject;
+    } catch (err) {
+      throw new Error(scrubSensitiveTokens(err instanceof Error ? err.message : String(err)));
+    }
+  }
+
+  const headers: Record<string, string> = {
+    ...baseHeaders,
+    Authorization: `Bearer ${apiKey}`,
+  };
+
   if (ctx.helpers?.httpRequest) {
-    const res = await ctx.helpers.httpRequest({
-      method: 'POST',
-      url: endpoint,
-      headers,
-      body,
-      json: true,
-      timeout: 45_000,
-    });
-    return (res && typeof res === 'object' ? res : { result: res }) as IDataObject;
+    try {
+      const res = await ctx.helpers.httpRequest({
+        method: 'POST',
+        url: endpoint,
+        headers,
+        body,
+        json: true,
+        timeout: 45_000,
+      });
+      return (res && typeof res === 'object' ? res : { result: res }) as IDataObject;
+    } catch (err) {
+      throw new Error(scrubSensitiveTokens(err instanceof Error ? err.message : String(err)));
+    }
   }
 
   const res = await globalThis.fetch(endpoint, {
@@ -249,7 +350,7 @@ async function callParrotRankEndpoint(
         : typeof json.error === 'string'
           ? json.error
           : `HTTP ${res.status}`;
-    throw new Error(`ParrotRank API error (${res.status}): ${errMsg}`);
+    throw new Error(scrubSensitiveTokens(`ParrotRank API error (${res.status}): ${errMsg}`));
   }
 
   return json;
@@ -710,7 +811,7 @@ export class ParrotRank implements INodeType {
         name: 'pollTimeoutMs',
         type: 'number',
         default: 120000,
-        typeOptions: { minValue: 1000 },
+        typeOptions: { minValue: 1000, maxValue: 300000 },
         displayOptions: {
           show: { waitForJob: [true] },
         },
@@ -725,16 +826,14 @@ export class ParrotRank implements INodeType {
 
     for (let itemIndex = 0; itemIndex < items.length; itemIndex += 1) {
       try {
-        const operation = String(
-          this.getNodeParameter('operation', itemIndex, 'audit_site_aeo')
-        ) as ParrotRankOperation;
+        const operation = assertValidOperation(
+          String(this.getNodeParameter('operation', itemIndex, 'audit_site_aeo'))
+        );
         const maxCredits = Number(this.getNodeParameter('maxCredits', itemIndex, 0) || 0);
         const waitForJob = Boolean(this.getNodeParameter('waitForJob', itemIndex, true));
-        const pollIntervalMs = Number(
-          this.getNodeParameter('pollIntervalMs', itemIndex, 3000) || 3000
-        );
-        const pollTimeoutMs = Number(
-          this.getNodeParameter('pollTimeoutMs', itemIndex, 120000) || 120000
+        const { pollIntervalMs, pollTimeoutMs } = clampPollConfig(
+          this.getNodeParameter('pollIntervalMs', itemIndex, 3000),
+          this.getNodeParameter('pollTimeoutMs', itemIndex, 120000)
         );
 
         const body = buildToolBody(this, operation, itemIndex);
@@ -777,16 +876,17 @@ export class ParrotRank implements INodeType {
           pairedItem: { item: itemIndex },
         });
       } catch (err) {
+        const safeMessage = scrubSensitiveTokens(err instanceof Error ? err.message : String(err));
         if (this.continueOnFail()) {
           results.push({
             json: {
-              error: err instanceof Error ? err.message : String(err),
+              error: safeMessage,
             },
             pairedItem: { item: itemIndex },
           });
           continue;
         }
-        throw err;
+        throw new Error(safeMessage);
       }
     }
 

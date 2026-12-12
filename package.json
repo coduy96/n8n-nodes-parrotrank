@@ -1,11 +1,11 @@
 {
   "name": "n8n-nodes-parrotrank",
-  "version": "0.2.0",
+  "version": "0.2.1",
   "description": "n8n community node for ParrotRank SEO & AEO Intelligence (10 tools: SERP, AI citations, AEO audits, Watchdog & async job polling).",
   "homepage": "https://parrotrank.com",
   "repository": {
     "type": "git",
-    "url": "https://github.com/coduy96/n8n-nodes-parrotrank.git"
+    "url": "git+https://github.com/coduy96/n8n-nodes-parrotrank.git"
   },
   "keywords": [
     "n8n-community-node-package",
