@@ -1,0 +1,25 @@
+name: Publish to npm with Provenance
+
+on:
+  release:
+    types: [published]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  id-token: write
+
+jobs:
+  publish:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '24'
+      - run: npm --version
+      - run: npm install --ignore-scripts
+      - run: npm run typecheck
+      - run: npm run build
+      - name: Publish package with SLSA provenance attestation (OIDC Trusted Publishing)
+        run: npm publish --provenance --access public

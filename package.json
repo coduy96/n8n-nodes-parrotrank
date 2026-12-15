@@ -1,6 +1,6 @@
 {
   "name": "n8n-nodes-parrotrank",
-  "version": "0.2.2",
+  "version": "0.2.3",
   "description": "n8n community node for ParrotRank SEO & AEO Intelligence (10 tools: SERP, AI citations, AEO audits, Watchdog & async job polling).",
   "homepage": "https://parrotrank.com",
   "repository": {
@@ -50,5 +50,13 @@
   },
   "engines": {
     "node": ">=18.17.0"
+  },
+  "devDependencies": {
+    "@types/node": "^22.15.0",
+    "typescript": "^5.8.3"
+  },
+  "publishConfig": {
+    "access": "public",
+    "provenance": true
   }
 }
